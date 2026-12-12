@@ -12,31 +12,32 @@ def photo_picker(
     mode = st.session_state.get(mode_key)
     rerun_scope = "fragment" if in_fragment else "app"
 
-    c1, c2 = st.columns(2)
-    with c1:
-        cam_type = "primary" if mode in (None, "camera") else "tertiary"
-        if st.button(
-            "Use Camera",
-            type=cam_type,
-            width="stretch",
-            key=f"{prefix}_choose_cam",
-            icon=":material/photo_camera:",
-        ):
-            if mode != "camera":
-                st.session_state[mode_key] = "camera"
-                st.rerun(scope=rerun_scope)
-    with c2:
-        up_type = "secondary" if mode in (None, "upload") else "tertiary"
-        if st.button(
-            "Upload Photo",
-            type=up_type,
-            width="stretch",
-            key=f"{prefix}_choose_upload",
-            icon=":material/upload:",
-        ):
-            if mode != "upload":
-                st.session_state[mode_key] = "upload"
-                st.rerun(scope=rerun_scope)
+    with st.container(key=f"photo_picker_box_{prefix}"):
+        c1, c2 = st.columns(2)
+        with c1:
+            cam_type = "primary" if mode == "camera" else "tertiary"
+            if st.button(
+                "Use Camera",
+                type=cam_type,
+                width="stretch",
+                key=f"{prefix}_choose_cam",
+                icon=":material/photo_camera:",
+            ):
+                if mode != "camera":
+                    st.session_state[mode_key] = "camera"
+                    st.rerun(scope=rerun_scope)
+        with c2:
+            up_type = "primary" if mode == "upload" else "tertiary"
+            if st.button(
+                "Upload Photo",
+                type=up_type,
+                width="stretch",
+                key=f"{prefix}_choose_upload",
+                icon=":material/upload:",
+            ):
+                if mode != "upload":
+                    st.session_state[mode_key] = "upload"
+                    st.rerun(scope=rerun_scope)
 
     if mode == "camera":
         cam_photo = st.camera_input(camera_label, key=f"{prefix}_cam_input")

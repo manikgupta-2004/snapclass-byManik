@@ -167,6 +167,22 @@ def style_base_layout():
                 transform: scale(1.05);
             }
 
+            /* Photo picker clean white card buttons (Use Camera / Upload Photo) */
+            .stApp [class*="st-key-photo_picker_box_"] button[kind="tertiary"] {
+                background-color: #FFFFFF !important;
+                color: #111827 !important;
+                border: 1.5px solid #5865F2 !important;
+            }
+
+            .stApp [class*="st-key-photo_picker_box_"] button[kind="tertiary"] p,
+            .stApp [class*="st-key-photo_picker_box_"] button[kind="tertiary"] span {
+                color: #111827 !important;
+            }
+
+            .stApp [class*="st-key-photo_picker_box_"] button[kind="tertiary"]:hover {
+                background-color: #EEF0FF !important;
+            }
+
             
         </style>  
 
