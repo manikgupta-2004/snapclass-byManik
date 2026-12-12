@@ -393,6 +393,8 @@ def student_screen():
     if "student_auth_mode" not in st.session_state:
         st.session_state.student_auth_mode = "login"
 
+    st.space("medium")
+
     m1, m2 = st.columns(2)
     with m1:
         login_type = "primary" if st.session_state.student_auth_mode == "login" else "tertiary"
@@ -419,7 +421,7 @@ def student_screen():
             st.session_state.pop("pending_login_student", None)
             st.rerun()
 
-    st.space()
+    st.divider()
 
     if st.session_state.student_auth_mode == "login":
         _student_login_view()
