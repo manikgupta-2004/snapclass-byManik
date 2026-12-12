@@ -14,7 +14,7 @@ def photo_picker(
 
     c1, c2 = st.columns(2)
     with c1:
-        cam_type = "primary" if mode == "camera" else "tertiary"
+        cam_type = "primary" if mode in (None, "camera") else "tertiary"
         if st.button(
             "Use Camera",
             type=cam_type,
@@ -26,7 +26,7 @@ def photo_picker(
                 st.session_state[mode_key] = "camera"
                 st.rerun(scope=rerun_scope)
     with c2:
-        up_type = "primary" if mode == "upload" else "tertiary"
+        up_type = "secondary" if mode in (None, "upload") else "tertiary"
         if st.button(
             "Upload Photo",
             type=up_type,
