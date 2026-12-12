@@ -9,6 +9,7 @@ from src.components.dialog_enroll import enroll_dialog
 from src.components.dialog_update_biometrics import update_biometrics_dialog
 from src.components.footer import footer_dashboard
 from src.components.header import header_dashboard
+from src.components.photo_picker import photo_picker
 from src.components.subject_card import subject_card
 from src.database.db import (
     create_student,
@@ -17,6 +18,7 @@ from src.database.db import (
     get_student_attendance,
     get_student_subjects,
     unenroll_student_to_subject,
+    verify_student_pin,
 )
 from src.pipelines.face_pipeline import get_face_embeddings, predict_attendance, train_classifier
 from src.pipelines.voice_pipeline import get_voice_embedding
@@ -33,7 +35,15 @@ def student_dashboard():
         st.subheader(f"Welcome, {student_data['name']} ")
         if st.button("Logout", type="secondary", key="student_logout_btn", shortcut="control+backspace"):
             st.session_state["is_logged_in"] = False
-            for k in ("user_role", "student_data", "student_auth_mode", "pending_reg_photo_bytes"):
+            for k in (
+                "user_role",
+                "student_data",
+                "student_auth_mode",
+                "pending_reg_photo_bytes",
+                "pending_login_student",
+                "student_login_photo_mode",
+                "student_reg_photo_mode",
+            ):
                 st.session_state.pop(k, None)
             st.rerun()
 
@@ -135,19 +145,68 @@ def student_dashboard():
     footer_dashboard()
 
 
+def _complete_student_login(student):
+    st.session_state.is_logged_in = True
+    st.session_state.user_role = "student"
+    st.session_state.student_data = student
+    for k in (
+        "pending_reg_photo_bytes",
+        "pending_login_student",
+        "student_login_photo_mode",
+        "student_reg_photo_mode",
+    ):
+        st.session_state.pop(k, None)
+    st.toast(f"Welcome Back {student['name']}")
+    time.sleep(0.8)
+    st.rerun()
+
+
 def _student_login_view():
     st.header("Login using FaceID", text_alignment="center")
+
+    pending_student = st.session_state.get("pending_login_student")
+    if pending_student:
+        with st.container(border=True):
+            st.subheader(f"Hi {pending_student['name']}! Enter your 4-digit PIN")
+            st.caption("Face matched! Enter your 4-digit PIN to open your dashboard.")
+            entered_pin = st.text_input(
+                "4-digit PIN",
+                type="password",
+                max_chars=4,
+                placeholder="••••",
+                key="student_login_pin_input",
+            )
+            b1, b2 = st.columns(2)
+            with b1:
+                if st.button("Verify PIN & Login", type="primary", width="stretch", key="verify_student_pin_btn"):
+                    clean_pin = (entered_pin or "").strip()
+                    if len(clean_pin) != 4 or not clean_pin.isdigit():
+                        st.warning("Please enter your 4-digit PIN.")
+                    elif verify_student_pin(pending_student, clean_pin):
+                        _complete_student_login(pending_student)
+                    else:
+                        st.error("Incorrect PIN. Please try again.")
+            with b2:
+                if st.button("Not you? Retry FaceID", type="tertiary", width="stretch", key="retry_faceid_btn"):
+                    st.session_state.pop("pending_login_student", None)
+                    st.rerun()
+        return
+
     st.caption(
-        "Look at the camera in good lighting and take a photo to log in. "
+        "Use your camera or upload a clear photo to verify your face. "
         "First time here? Click **New Student? Register** above."
     )
 
-    photo_source = st.camera_input("Position your face in the center", key="student_login_cam")
+    photo_bytes = photo_picker(
+        "student_login",
+        camera_label="Position your face in the center",
+        upload_label="Upload a clear photo of your face",
+    )
 
-    if not photo_source:
+    if not photo_bytes:
         return
 
-    img = np.array(ImageOps.exif_transpose(Image.open(photo_source)).convert("RGB"))
+    img = np.array(ImageOps.exif_transpose(Image.open(io.BytesIO(photo_bytes))).convert("RGB"))
 
     with st.spinner("AI is scanning..."):
         try:
@@ -157,7 +216,7 @@ def _student_login_view():
             return
 
         if num_faces == 0:
-            st.warning("No face found! Please move into brighter light and click **Clear photo** to retry.")
+            st.warning("No face found! Please try again in brighter light or upload a clearer photo.")
             return
         if num_faces > 1:
             st.warning("Multiple faces found. Please make sure only you are in frame.")
@@ -174,19 +233,18 @@ def _student_login_view():
             student = next((s for s in all_students if s["student_id"] == student_id), None)
 
             if student:
-                st.session_state.is_logged_in = True
-                st.session_state.user_role = "student"
-                st.session_state.student_data = student
-                st.session_state.pop("pending_reg_photo_bytes", None)
-                st.toast(f"Welcome Back {student['name']}")
-                time.sleep(1)
-                st.rerun()
+                if student.get("pin_hash"):
+                    st.session_state["pending_login_student"] = student
+                    st.rerun()
+                else:
+                    _complete_student_login(student)
+                return
             else:
                 train_classifier()
 
-        st.session_state["pending_reg_photo_bytes"] = photo_source.getvalue()
+        st.session_state["pending_reg_photo_bytes"] = photo_bytes
         st.info(
-            "Face not recognized! Click **Clear photo** to try again in better lighting, "
+            "Face not recognized! Retry with a clearer photo, "
             "or register as a new student using this photo."
         )
         if st.button(
@@ -202,24 +260,44 @@ def _student_login_view():
 
 def _student_register_view():
     st.header("Register Student Profile", text_alignment="center")
-    st.caption("Enter your name, capture a clear face photo, and optionally add your voice.")
+    st.caption("Enter your name, set a 4-digit PIN, and take or upload a clear face photo.")
 
     with st.container(border=True):
         new_name = st.text_input("Enter your name", placeholder="E.g. Manik Gupta", key="student_reg_name")
+
+        p1, p2 = st.columns(2)
+        with p1:
+            pin_input = st.text_input(
+                "Create 4-digit PIN",
+                type="password",
+                max_chars=4,
+                placeholder="E.g. 1234",
+                key="student_reg_pin",
+            )
+        with p2:
+            pin_confirm = st.text_input(
+                "Confirm 4-digit PIN",
+                type="password",
+                max_chars=4,
+                placeholder="Re-enter 4-digit PIN",
+                key="student_reg_pin_confirm",
+            )
 
         pending_bytes = st.session_state.get("pending_reg_photo_bytes")
         reg_photo_bytes = None
 
         if pending_bytes:
             st.image(pending_bytes, caption="Captured face photo", width=260)
-            if st.button("Take a different photo", type="tertiary", key="retake_reg_photo_btn"):
+            if st.button("Use a different photo", type="tertiary", key="retake_reg_photo_btn"):
                 st.session_state.pop("pending_reg_photo_bytes", None)
                 st.rerun()
             reg_photo_bytes = pending_bytes
         else:
-            cam_photo = st.camera_input("Take a clear photo of your face", key="student_reg_cam")
-            if cam_photo is not None:
-                reg_photo_bytes = cam_photo.getvalue()
+            reg_photo_bytes = photo_picker(
+                "student_reg",
+                camera_label="Take a clear photo of your face",
+                upload_label="Upload a clear photo of your face",
+            )
 
         st.subheader("Optional : Voice Enrollment")
         st.info("Record a short phrase so your teacher can also take attendance by voice.")
@@ -235,11 +313,20 @@ def _student_register_view():
 
         if st.button("Create Account", type="primary", width="stretch", key="student_create_account_btn"):
             clean_name = (new_name or "").strip()
+            clean_pin = (pin_input or "").strip()
+            clean_confirm = (pin_confirm or "").strip()
+
             if not clean_name:
                 st.warning("Please enter your name!")
                 return
+            if len(clean_pin) != 4 or not clean_pin.isdigit():
+                st.warning("Please enter a valid 4-digit numeric PIN (0-9).")
+                return
+            if clean_pin != clean_confirm:
+                st.error("PINs do not match!")
+                return
             if not reg_photo_bytes:
-                st.warning("Please take a photo of your face first!")
+                st.warning("Please take or upload a photo of your face first!")
                 return
 
             with st.spinner("Creating profile..."):
@@ -248,10 +335,10 @@ def _student_register_view():
                 )
                 encodings = get_face_embeddings(reg_img)
                 if not encodings:
-                    st.error("Couldn't detect your face clearly. Please retake in better lighting.")
+                    st.error("Couldn't detect your face clearly. Please try a clearer photo.")
                     return
                 if len(encodings) > 1:
-                    st.warning("Multiple faces found. Please take a photo with only you in frame.")
+                    st.warning("Multiple faces found. Please use a photo with only you in frame.")
                     return
 
                 face_emb = encodings[0].tolist()
@@ -264,6 +351,7 @@ def _student_register_view():
                         clean_name,
                         face_embedding=face_emb,
                         voice_embedding=voice_emb,
+                        pin=clean_pin,
                     )
                 except Exception as e:
                     st.error(f"Could not create student profile: {format_db_error(e)}")
@@ -274,13 +362,7 @@ def _student_register_view():
                         train_classifier()
                     except Exception:
                         pass
-                    st.session_state.is_logged_in = True
-                    st.session_state.user_role = "student"
-                    st.session_state.student_data = response_data[0]
-                    st.session_state.pop("pending_reg_photo_bytes", None)
-                    st.toast(f"Profile Created! Hi {clean_name}!")
-                    time.sleep(1)
-                    st.rerun()
+                    _complete_student_login(response_data[0])
 
 
 def student_screen():
@@ -297,7 +379,13 @@ def student_screen():
     with c2:
         if st.button("Go back to Home", type="secondary", key="student_home_back_btn", shortcut="control+backspace"):
             st.session_state["login_type"] = None
-            for k in ("student_auth_mode", "pending_reg_photo_bytes"):
+            for k in (
+                "student_auth_mode",
+                "pending_reg_photo_bytes",
+                "pending_login_student",
+                "student_login_photo_mode",
+                "student_reg_photo_mode",
+            ):
                 st.session_state.pop(k, None)
             st.query_params.clear()
             st.rerun()
@@ -328,6 +416,7 @@ def student_screen():
             icon=":material/person_add:",
         ):
             st.session_state.student_auth_mode = "register"
+            st.session_state.pop("pending_login_student", None)
             st.rerun()
 
     st.space()

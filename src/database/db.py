@@ -79,18 +79,34 @@ def get_all_students():
     return response.data
 
 
-def create_student(new_name, face_embedding=None, voice_embedding=None):
-    data = {"name": new_name, "face_embedding": face_embedding, "voice_embedding": voice_embedding}
+def create_student(new_name, face_embedding=None, voice_embedding=None, pin=None):
+    data = {
+        "name": new_name,
+        "face_embedding": face_embedding,
+        "voice_embedding": voice_embedding,
+        "pin_hash": hash_pass(pin) if pin else None,
+    }
     response = supabase.table("students").insert(data).execute()
     return response.data
 
 
-def update_student_biometrics(student_id, face_embedding=None, voice_embedding=None):
+def verify_student_pin(student, pin: str) -> bool:
+    pin_hash = (student or {}).get("pin_hash")
+    if not pin_hash:
+        return True
+    if not pin:
+        return False
+    return check_pass(pin, pin_hash)
+
+
+def update_student_biometrics(student_id, face_embedding=None, voice_embedding=None, pin=None):
     updates = {}
     if face_embedding is not None:
         updates["face_embedding"] = face_embedding
     if voice_embedding is not None:
         updates["voice_embedding"] = voice_embedding
+    if pin:
+        updates["pin_hash"] = hash_pass(pin)
     if not updates:
         return None
     response = supabase.table("students").update(updates).eq("student_id", student_id).execute()

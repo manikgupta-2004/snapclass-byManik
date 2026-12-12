@@ -14,8 +14,8 @@ SnapClass is a Streamlit-based classroom attendance web application that automat
 - **Attendance Records & CSV Export**: Filter records by subject, inspect student-by-student Present/Absent details for any class session, and download session or full attendance sheets as CSV files.
 
 ### Student Portal
-- **FaceID Login & Registration**: Log in instantaneously via webcam face recognition, or register a new student profile with a face snapshot and optional voice enrollment.
-- **Profile Management (`Face & Voice`)**: Add or update face photos and voice samples anytime directly from the Student Dashboard.
+- **FaceID + 4-Digit PIN Login & Registration**: Choose **Use Camera** or **Upload Photo** (the camera never opens automatically until clicked), verify your face, and confirm with a `bcrypt`-hashed 4-digit PIN—or register a new profile with Name, Face Photo, 4-digit PIN, and optional voice enrollment.
+- **Profile Management (`Face & Voice`)**: Add or update face photos (via camera or upload), voice samples, and your 4-digit PIN anytime directly from the Student Dashboard.
 - **Subject Enrollment & Attendance Tracking**: Join courses by subject code (case-insensitive) or automatically via QR code / invite link (`?join-code=<code>`), unenroll from courses, and track attended classes, attendance percentage, and low-attendance warnings (< 75%) per subject and overall.
 
 ---
@@ -44,6 +44,7 @@ snapclass/
     │   ├── dialog_voice_attendance.py
     │   ├── footer.py
     │   ├── header.py
+    │   ├── photo_picker.py          # Click-to-open Camera or Upload Photo widget
     │   └── subject_card.py
     ├── database/
     │   ├── config.py                # Supabase client initialization
@@ -86,7 +87,7 @@ SUPABASE_KEY = "your-supabase-anon-or-publishable-key"
 ### 4. Supabase Database Tables
 Ensure your Supabase `public` schema contains the following tables (with appropriate RLS policies or role privileges for the `anon` key):
 - `teachers` (`teacher_id`, `username`, `password`, `name`)
-- `students` (`student_id`, `name`, `face_embedding`, `voice_embedding`)
+- `students` (`student_id`, `name`, `face_embedding`, `voice_embedding`, `pin_hash`)
 - `subjects` (`subject_id`, `subject_code`, `name`, `section`, `teacher_id`)
 - `subject_students` (`student_id`, `subject_id`)
 - `attendance_logs` (`student_id`, `subject_id`, `timestamp`, `is_present`)
