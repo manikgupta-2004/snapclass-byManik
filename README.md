@@ -29,7 +29,7 @@ SnapClass is a Streamlit-based classroom attendance web application that automat
 - **Attendance Records & CSV Export**: Filter records by subject, inspect student-by-student Present/Absent details for any class session, and download session or full attendance sheets as CSV files.
 
 ### Student Portal
-- **FaceID + 4-Digit PIN Login & Registration**: Choose **Use Camera** or **Upload Photo** (the camera never opens automatically until clicked), verify your face, and confirm with a `bcrypt`-hashed 4-digit PIN—or register a new profile with Name, Face Photo, 4-digit PIN, and optional voice enrollment.
+- **FaceID + Name & 4-Digit PIN Login & Registration**: Choose **Use Camera**, **Upload Photo**, or **Name & PIN** (camera never opens automatically until clicked), verify your face + 4-digit PIN or sign in directly with your Name/Student ID + 4-digit PIN—or register a new profile with Name, Face Photo, 4-digit PIN, and optional voice enrollment.
 - **Profile Management (`Face & Voice`)**: Add or update face photos (via camera or upload), voice samples, and your 4-digit PIN anytime directly from the Student Dashboard.
 - **Subject Enrollment & Attendance Tracking**: Join courses by subject code (case-insensitive) or automatically via QR code / invite link (`?join-code=<code>`), unenroll from courses, and track attended classes, attendance percentage, and low-attendance warnings (< 75%) per subject and overall.
 

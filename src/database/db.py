@@ -99,6 +99,44 @@ def verify_student_pin(student, pin: str) -> bool:
     return check_pass(pin, pin_hash)
 
 
+def student_login_by_name_or_id(identifier: str, pin: str):
+    """Authenticate a student using Name or Student ID plus their 4-digit PIN."""
+    ident = (identifier or "").strip()
+    clean_pin = (pin or "").strip()
+    if not ident:
+        return None, "Please enter your name or Student ID."
+    if len(clean_pin) != 4 or not clean_pin.isdigit():
+        return None, "Please enter a valid 4-digit PIN."
+
+    stripped_id = ident.lstrip("#").strip()
+    if stripped_id.isdigit():
+        res = supabase.table("students").select("*").eq("student_id", int(stripped_id)).execute()
+        if not res.data:
+            return None, "No student found with that ID."
+        stu = res.data[0]
+        if not stu.get("pin_hash"):
+            return None, "No PIN is set on this profile yet. Log in with FaceID first and set a PIN in Face & Voice."
+        if verify_student_pin(stu, clean_pin):
+            return stu, ""
+        return None, "Incorrect Student ID or PIN."
+
+    res = supabase.table("students").select("*").ilike("name", _escape_like(ident)).execute()
+    rows = res.data or []
+    if not rows:
+        return None, "No student found with that name."
+
+    rows_with_pin = [s for s in rows if s.get("pin_hash")]
+    if not rows_with_pin:
+        return None, "No PIN is set on this profile yet. Log in with FaceID first and set a PIN in Face & Voice."
+
+    matches = [s for s in rows_with_pin if verify_student_pin(s, clean_pin)]
+    if len(matches) == 1:
+        return matches[0], ""
+    if len(matches) > 1:
+        return None, "Multiple students share that name and PIN. Please log in using your Student ID (e.g. #12)."
+    return None, "Incorrect name or PIN."
+
+
 def update_student_biometrics(student_id, face_embedding=None, voice_embedding=None, pin=None):
     updates = {}
     if face_embedding is not None:

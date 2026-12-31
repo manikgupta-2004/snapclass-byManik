@@ -17,6 +17,7 @@ from src.database.db import (
     get_all_students,
     get_student_attendance,
     get_student_subjects,
+    student_login_by_name_or_id,
     unenroll_student_to_subject,
     verify_student_pin,
 )
@@ -33,6 +34,7 @@ def student_dashboard():
         header_dashboard()
     with c2:
         st.subheader(f"Welcome, {student_data['name']} ")
+        st.caption(f"Student ID: #{student_id}")
         if st.button("Logout", type="secondary", key="student_logout_btn", shortcut="control+backspace"):
             st.session_state["is_logged_in"] = False
             for k in (
@@ -193,7 +195,7 @@ def _student_login_view():
         return
 
     st.caption(
-        "Use your camera or upload a clear photo to verify your face. "
+        "Use your camera, upload a photo, or sign in with your Name/Student ID & 4-digit PIN. "
         "First time here? Click **New Student? Register** above."
     )
 
@@ -201,7 +203,39 @@ def _student_login_view():
         "student_login",
         camera_label="Position your face in the center",
         upload_label="Upload a clear photo of your face",
+        extra_option=("pin", "Name & PIN", ":material/pin:"),
     )
+
+    if st.session_state.get("student_login_photo_mode") == "pin":
+        with st.container(border=True):
+            ident = st.text_input(
+                "Enter your Name or Student ID",
+                placeholder="E.g. Manik Gupta or #12",
+                key="student_pin_login_ident",
+            )
+            pin_val = st.text_input(
+                "Enter your 4-digit PIN",
+                type="password",
+                max_chars=4,
+                placeholder="••••",
+                key="student_pin_login_pin",
+            )
+            if st.button(
+                "Login",
+                type="primary",
+                width="stretch",
+                key="student_pin_login_submit",
+                icon=":material/passkey:",
+            ):
+                try:
+                    stu, err_msg = student_login_by_name_or_id(ident, pin_val)
+                except Exception as e:
+                    stu, err_msg = None, f"Login failed: {format_db_error(e)}"
+                if stu:
+                    _complete_student_login(stu)
+                else:
+                    st.error(err_msg)
+        return
 
     if not photo_bytes:
         return
