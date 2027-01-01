@@ -2,6 +2,7 @@
 
 SnapClass is a Streamlit-based classroom attendance web application that automates roll call using **Face Recognition (`dlib` + `scikit-learn`)** and **Voice Recognition (`resemblyzer` + `librosa`)**, backed by **Supabase (PostgreSQL)**.
 
+**Landing Page:** https://snapclass-landing-page-bymanik.vercel.app  
 **Live App:** https://snapclass-bymanik.streamlit.app
 
 ---
