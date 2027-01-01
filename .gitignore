@@ -12,3 +12,6 @@ env/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Generated demo video
+*.mp4
